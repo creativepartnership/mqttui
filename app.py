@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 from logging.handlers import RotatingFileHandler
 from werkzeug.serving import run_simple
 from database import MessageDatabase
+import ssl
 
 # Load environment variables
 load_dotenv()
@@ -28,6 +29,10 @@ MQTT_KEEPALIVE = int(os.getenv('MQTT_KEEPALIVE', 60))
 MQTT_VERSION = os.getenv('MQTT_VERSION', '3.1.1')
 # Support for topic filtering (issue #6)
 MQTT_TOPICS = os.getenv('MQTT_TOPICS', '#')  # Comma-separated list of topics to subscribe to
+# Support for SSL connection
+MQTT_USE_SSL = os.getenv('MQTT_USE_SSL', 'False').lower() in ('true', '1', 't')
+MQTT_SSL_VERIFY_PEER_NAME = os.getenv('MQTT_SSL_VERIFY_PEER_NAME', 'False').lower() in ('true', '1', 't')
+MQTT_CLIENT_ID = os.getenv('MQTT_CLIENT_ID')
 
 # Database configuration for message persistence
 DB_ENABLED = os.getenv('DB_ENABLED', 'True').lower() in ('true', '1', 't')
@@ -120,7 +125,18 @@ if mqtt_version == '5':
 else:
     mqtt_client = mqtt.Client(client_id=f"mqttui_{os.getpid()}", clean_session=True, protocol=mqtt.MQTTv311)
     logging.info("Using MQTT v3.1.1")
-
+# SSL MQTT setup
+if MQTT_USE_SSL:
+    mqtt_client.tls_set(
+        ca_certs=None,
+        certfile=None,
+        keyfile=None,
+        cert_reqs=ssl.CERT_REQUIRED,
+        tls_version=ssl.PROTOCOL_TLS_CLIENT,
+        ciphers=None,
+    )
+    mqtt_client.tls_insecure_set(False if MQTT_SSL_VERIFY_PEER_NAME else True)
+    
 mqtt_broker = os.getenv('MQTT_BROKER', 'localhost')
 mqtt_port = int(os.getenv('MQTT_PORT', 1883))
 mqtt_username = os.getenv('MQTT_USERNAME')
